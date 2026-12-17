@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register — FOODORA India</title>
+  <style>
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:"Plus Jakarta Sans", system-ui, sans-serif; background:#FFFAF5; color:#1C1917; min-height:100vh; display:flex; flex-direction:column; }
+    .topbar { background:#fff; border-bottom:1px solid #FED7AA; padding:0 24px; height:64px; display:flex; align-items:center; justify-content:space-between; }
+    .brand { font-weight:800; font-size:20px; color:#1C1917; text-decoration:none; }
+    .main { flex:1; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .card { width:100%; max-width:520px; background:#fff; border:1px solid #FED7AA; border-radius:20px; padding:28px; box-shadow:0 12px 30px rgba(234,88,12,0.08); }
+    h1 { font-size:24px; font-weight:800; margin-bottom:6px; }
+    .sub { font-size:13px; color:#57534E; margin-bottom:18px; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    label { display:block; font-size:12px; font-weight:700; margin-bottom:5px; color:#44403C; }
+    input, select { width:100%; padding:10px 12px; border:1px solid #E7E5E4; border-radius:10px; font-size:14px; margin-bottom:12px; background:#fff; }
+    .btn { width:100%; padding:11px; border:none; border-radius:10px; background:#EA580C; color:#fff; font-weight:700; font-size:14px; cursor:pointer; }
+    .err { background:#FEF2F2; color:#B91C1C; border:1px solid #FECACA; padding:10px; border-radius:10px; font-size:12px; margin-bottom:14px; display:none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">FOODORA</a>
+    <a href="/login" style="font-size:13px;font-weight:700;color:#EA580C;text-decoration:none;">Already have an account? Login</a>
+  </header>
+  <main class="main">
+    <div class="card">
+      <h1>Create FOODORA Account</h1>
+      <p class="sub">Join as a Customer, Restaurant Owner, or Delivery Partner in India.</p>
+      <div id="err-box" class="err"></div>
+      <form id="reg-form">
+        <label>Role</label>
+        <select id="role" onchange="toggleRest()">
+          <option value="customer">Customer</option>
+          <option value="restaurant">Restaurant Owner</option>
+          <option value="delivery">Delivery Partner</option>
+        </select>
+        <div class="grid2">
+          <div>
+            <label>Full Name</label>
+            <input type="text" id="name" required placeholder="Karthik Reddy" />
+          </div>
+          <div>
+            <label>Indian Mobile (+91)</label>
+            <input type="tel" id="phone" required placeholder="+91 98490 12345" />
+          </div>
+        </div>
+        <label>Email</label>
+        <input type="email" id="email" required placeholder="you@foodora.in" />
+        <div class="grid2">
+          <div>
+            <label>Indian City</label>
+            <select id="location">
+              {% for c in indian_cities %}
+                <option value="{{ c.city }}" {% if c.city == selected_city %}selected{% endif %}>{{ c.city }}, {{ c.state }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label>6-Digit PIN Code</label>
+            <input type="text" id="pincode" maxlength="6" required placeholder="517501" />
+          </div>
+        </div>
+        <div id="rest-fields" style="display:none;" class="grid2">
+          <div>
+            <label>Restaurant Name</label>
+            <input type="text" id="restaurant_name" placeholder="Rayalaseema Kitchen" />
+          </div>
+          <div>
+            <label>Cuisine</label>
+            <input type="text" id="cuisine" placeholder="South Indian, Biryani" />
+          </div>
+        </div>
+        <label>Password (min 6 chars)</label>
+        <input type="password" id="password" required minlength="6" />
+        <button type="submit" class="btn">Create Account</button>
+      </form>
+    </div>
+  </main>
+  <script>
+    function toggleRest() {
+      document.getElementById('rest-fields').style.display = document.getElementById('role').value === 'restaurant' ? 'grid' : 'none';
+    }
+    document.getElementById('reg-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('err-box');
+      errBox.style.display = 'none';
+      const pin = document.getElementById('pincode').value.trim();
+      if (!/^[1-9][0-9]{5}$/.test(pin)) {
+        errBox.textContent = 'Please enter a valid 6-digit Indian PIN code (e.g., 517501).';
+        errBox.style.display = 'block';
+        return;
+      }
+      const res = await fetch('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: document.getElementById('role').value,
+          name: document.getElementById('name').value,
+          phone: document.getElementById('phone').value,
+          email: document.getElementById('email').value,
+          location: document.getElementById('location').value,
+          pincode: pin,
+          restaurant_name: document.getElementById('restaurant_name').value,
+          cuisine: document.getElementById('cuisine').value,
+          password: document.getElementById('password').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errBox.textContent = data.error || 'Registration failed.';
+        errBox.style.display = 'block';
+        return;
+      }
+      window.location.href = data.redirect || '/';
+    });
+  </script>
+</body>
+</html>

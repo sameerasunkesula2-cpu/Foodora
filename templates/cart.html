@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cart & Checkout — FOODORA India</title>
+  <style>
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:"Plus Jakarta Sans", system-ui, sans-serif; background:#FFFAF5; color:#1C1917; }
+    .topbar { background:#fff; border-bottom:1px solid #FED7AA; padding:0 24px; height:64px; display:flex; align-items:center; justify-content:space-between; }
+    .brand { font-weight:800; font-size:20px; color:#1C1917; text-decoration:none; }
+    .container { max-width:1100px; margin:0 auto; padding:28px 24px; display:grid; grid-template-columns:1.1fr 0.9fr; gap:24px; }
+    .panel { background:#fff; border:1px solid #FED7AA; border-radius:18px; padding:22px; }
+    label { display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:#44403C; }
+    input, select { width:100%; padding:9px 11px; border:1px solid #E7E5E4; border-radius:8px; font-size:13px; margin-bottom:10px; background:#fff; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .btn { width:100%; padding:11px; border:none; border-radius:10px; background:#EA580C; color:#fff; font-weight:700; font-size:14px; cursor:pointer; }
+    .row { display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px; }
+    .err { color:#B91C1C; font-size:12px; margin-bottom:10px; font-weight:600; }
+    @media (max-width:860px) { .container { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">FOODORA</a>
+    <div style="display:flex;gap:16px;font-size:13px;font-weight:600;">
+      <a href="/menu" style="color:#57534E;text-decoration:none;">Menu</a>
+      <a href="/orders" style="color:#57534E;text-decoration:none;">My Orders</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="panel">
+      <h1 style="font-size:22px;margin-bottom:14px;">Your Cart (₹)</h1>
+      <div id="cart-items"></div>
+      <div style="display:flex;gap:8px;margin-top:16px;">
+        <input type="text" id="promo-code" placeholder="Coupon code (try FOODORA50)" style="margin-bottom:0;" />
+        <button type="button" onclick="applyPromo()" style="padding:9px 16px;border:1px solid #EA580C;background:#FFF7ED;color:#EA580C;border-radius:8px;font-weight:700;cursor:pointer;">Apply</button>
+      </div>
+      <div id="summary-box" style="margin-top:18px;padding-top:14px;border-top:1px solid #FFEDD5;"></div>
+    </div>
+
+    <div class="panel">
+      <h2 style="font-size:18px;margin-bottom:14px;">Indian Delivery Address &amp; Payment</h2>
+      <div id="err-msg" class="err"></div>
+      <form id="checkout-form">
+        <div class="grid2">
+          <div><label>House / Flat No.</label><input type="text" id="house_no" value="{{ user.address.house_no if user.address else 'Flat 302, Sri Sai Towers' }}" required /></div>
+          <div><label>Street Name</label><input type="text" id="street" value="{{ user.address.street if user.address else 'AIR Bypass Road' }}" required /></div>
+          <div><label>Area / Colony</label><input type="text" id="area" value="{{ user.address.area if user.address else 'Balaji Colony' }}" required /></div>
+          <div>
+            <label>City</label>
+            <select id="city">
+              {% for c in indian_cities %}
+                <option value="{{ c.city }}" {% if c.city == selected_city %}selected{% endif %}>{{ c.city }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div><label>State</label><input type="text" id="state" value="{{ user.address.state if user.address else 'Andhra Pradesh' }}" required /></div>
+          <div><label>PIN Code (6 digits)</label><input type="text" id="pincode" maxlength="6" value="{{ user.address.pincode if user.address else '517501' }}" required /></div>
+        </div>
+        <label>Landmark</label>
+        <input type="text" id="landmark" value="{{ user.address.landmark if user.address else 'Near SV University Gate' }}" />
+
+        <label>Payment Method</label>
+        <select id="pay-method" onchange="togglePay()">
+          <option value="upi">UPI (GPay / PhonePe / Paytm)</option>
+          <option value="card">Test Card (4242 4242 4242 4242)</option>
+        </select>
+
+        <div id="upi-box">
+          <label>UPI ID</label>
+          <input type="text" id="upi_id" value="karthik@okaxis" />
+        </div>
+        <div id="card-box" style="display:none;">
+          <label>Test Card Number</label>
+          <input type="text" id="card_number" value="4242 4242 4242 4242" />
+          <div class="grid2">
+            <div><label>Expiry (MM/YY)</label><input type="text" id="expiry" value="12/28" /></div>
+            <div><label>CVC</label><input type="text" id="cvc" value="424" /></div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn" id="pay-btn">Pay &amp; Place Order</button>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    function togglePay() {
+      const m = document.getElementById('pay-method').value;
+      document.getElementById('upi-box').style.display = m === 'upi' ? 'block' : 'none';
+      document.getElementById('card-box').style.display = m === 'card' ? 'block' : 'none';
+    }
+
+    async function loadCart() {
+      const res = await fetch('/api/cart');
+      const data = await res.json();
+      const box = document.getElementById('cart-items');
+      const sum = document.getElementById('summary-box');
+      if (!data.items.length) {
+        box.innerHTML = '<p style="color:#57534E;font-size:14px;">Your cart is empty. <a href="/menu" style="color:#EA580C;font-weight:700;">Browse Indian Menu</a></p>';
+        sum.innerHTML = '';
+        return;
+      }
+      box.innerHTML = data.items.map(i => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #FFEDD5;">
+          <div>
+            <strong>${i.food_name}</strong>
+            <div style="font-size:12px;color:#57534E;">${i.price_formatted} × ${i.quantity}</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button onclick="updQty('${i.food_id}', ${i.quantity - 1})" style="padding:4px 9px;border:1px solid #FED7AA;background:#fff;border-radius:6px;">-</button>
+            <span>${i.quantity}</span>
+            <button onclick="updQty('${i.food_id}', ${i.quantity + 1})" style="padding:4px 9px;border:1px solid #FED7AA;background:#fff;border-radius:6px;">+</button>
+            <strong style="margin-left:8px;">${i.line_formatted}</strong>
+          </div>
+        </div>
+      `).join('');
+
+      sum.innerHTML = `
+        <div class="row"><span>Subtotal</span><strong>${data.subtotal_formatted}</strong></div>
+        <div class="row"><span>Delivery Fee</span><strong>${data.delivery_fee_formatted}</strong></div>
+        <div class="row"><span>Platform Fee</span><strong>${data.platform_fee_formatted}</strong></div>
+        ${data.discount_paise > 0 ? `<div class="row" style="color:#15803D;"><span>Offer (FOODORA50)</span><strong>-${data.discount_formatted}</strong></div>` : ''}
+        <div class="row" style="font-size:17px;margin-top:8px;padding-top:8px;border-top:1px solid #FED7AA;"><span>Total Amount</span><strong>${data.total_formatted}</strong></div>
+      `;
+      document.getElementById('pay-btn').textContent = `Pay ${data.total_formatted} & Place Order`;
+    }
+
+    async function updQty(id, qty) {
+      await fetch('/api/cart/update', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ food_id: id, quantity: qty })
+      });
+      loadCart();
+    }
+
+    async function applyPromo() {
+      const err = document.getElementById('err-msg');
+      err.textContent = '';
+      const res = await fetch('/api/cart/promo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ promo_code: document.getElementById('promo-code').value })
+      });
+      const data = await res.json();
+      if (!res.ok) { err.textContent = data.error; return; }
+      loadCart();
+    }
+
+    document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const err = document.getElementById('err-msg');
+      err.textContent = '';
+      const pin = document.getElementById('pincode').value.trim();
+      if (!/^[1-9][0-9]{5}$/.test(pin)) {
+        err.textContent = 'Please enter a valid 6-digit Indian PIN code (e.g., 517501).';
+        return;
+      }
+      const method = document.getElementById('pay-method').value;
+      const payRes = await fetch('/api/payments/create-intent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          payment_method: method,
+          upi_id: document.getElementById('upi_id').value,
+          card_number: document.getElementById('card_number').value,
+          expiry: document.getElementById('expiry').value,
+          cvc: document.getElementById('cvc').value
+        })
+      });
+      const payData = await payRes.json();
+      if (!payRes.ok) { err.textContent = payData.error || 'Payment failed.'; return; }
+
+      const ordRes = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          transaction_id: payData.transaction_id,
+          payment_method: payData.payment_method,
+          address_details: {
+            house_no: document.getElementById('house_no').value,
+            street: document.getElementById('street').value,
+            area: document.getElementById('area').value,
+            city: document.getElementById('city').value,
+            state: document.getElementById('state').value,
+            pincode: pin,
+            landmark: document.getElementById('landmark').value
+          }
+        })
+      });
+      const ordData = await ordRes.json();
+      if (!ordRes.ok) { err.textContent = ordData.error || 'Order creation failed.'; return; }
+      window.location.href = '/orders?success=' + encodeURIComponent(ordData.order.order_id);
+    });
+
+    loadCart();
+  </script>
+</body>
+</html>

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FOODORA — India's Smart Food Delivery Platform</title>
+  <style>
+    :root { --bg:#FFFAF5; --cream:#FFF7ED; --surface:#FFFFFF; --ink:#1C1917; --muted:#57534E; --border:#FED7AA; --accent:#EA580C; --accent-hover:#C2410C; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; }
+    .topbar { background:rgba(255,255,255,0.95); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:40; }
+    .topbar-inner { max-width:1200px; margin:0 auto; padding:0 24px; height:64px; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+    .brand { font-weight:800; font-size:20px; color:var(--ink); text-decoration:none; display:flex; align-items:center; gap:8px; }
+    .brand-mark { width:30px; height:30px; border-radius:8px; background:var(--accent); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:14px; }
+    .nav { display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
+    .nav a { text-decoration:none; color:var(--muted); font-size:14px; font-weight:600; }
+    .nav a:hover { color:var(--accent); }
+    .btn { display:inline-flex; align-items:center; justify-content:center; padding:10px 18px; border-radius:10px; font-size:13px; font-weight:700; text-decoration:none; border:1px solid transparent; cursor:pointer; }
+    .btn-primary { background:var(--accent); color:#fff; }
+    .btn-primary:hover { background:var(--accent-hover); }
+    .btn-outline { background:#fff; color:var(--ink); border-color:var(--border); }
+    .location-bar { background:var(--cream); border-bottom:1px solid var(--border); }
+    .location-inner { max-width:1200px; margin:0 auto; padding:10px 24px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; font-size:13px; }
+    .city-select { padding:6px 10px; border-radius:8px; border:1px solid var(--border); background:#fff; font-weight:600; font-size:13px; }
+    .container { max-width:1200px; margin:0 auto; padding:32px 24px; }
+    .hero { background:linear-gradient(135deg, #FFF7ED 0%, #FFFFFF 55%, #FEF3C7 100%); border:1px solid var(--border); border-radius:24px; padding:32px; display:grid; grid-template-columns:1.05fr 0.95fr; gap:28px; align-items:center; }
+    .hero h1 { font-size:44px; line-height:1.08; letter-spacing:-0.02em; margin:10px 0 14px; }
+    .hero p { color:var(--muted); font-size:17px; margin-bottom:22px; }
+    .hero-actions { display:flex; gap:12px; flex-wrap:wrap; }
+    .stage-3d { background:#FFF7ED; border:1px solid var(--border); border-radius:18px; overflow:hidden; display:flex; flex-direction:column; min-height:360px; }
+    #hero3d-mount { width:100%; height:310px; }
+    .stage-controls { background:#fff; border-top:1px solid var(--border); padding:10px 14px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .section { margin-top:48px; }
+    .section-title { font-size:24px; font-weight:800; margin-bottom:6px; }
+    .section-sub { color:var(--muted); font-size:14px; margin-bottom:20px; }
+    .cat-grid { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; }
+    .grid-3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:20px; }
+    .card-3d { background:#fff; border:1px solid var(--border); border-radius:16px; overflow:hidden; transition:transform 200ms ease, box-shadow 200ms ease; }
+    .card-3d:hover { transform:perspective(800px) rotateX(2deg) rotateY(-2deg) translateY(-4px); box-shadow:0 14px 28px rgba(234,88,12,0.12); }
+    .card-body { padding:16px; }
+    .price { font-family:ui-monospace, monospace; font-size:18px; font-weight:800; color:var(--ink); }
+    .offer-banner { background:linear-gradient(90deg, #EA580C, #D97706); color:#fff; border-radius:18px; padding:24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .footer { background:#1C1917; color:#D6D3D1; margin-top:56px; padding:32px 24px; font-size:13px; }
+    @media (max-width:900px) { .hero, .grid-3 { grid-template-columns:1fr; } .cat-grid { grid-template-columns:repeat(2, 1fr); } .hero h1 { font-size:32px; } }
+    @media (prefers-reduced-motion:reduce) { .card-3d:hover { transform:none; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand"><span class="brand-mark">F</span>FOODORA</a>
+      <nav class="nav">
+        <a href="/">Home</a>
+        <a href="/#restaurants">Restaurants</a>
+        <a href="/menu">Menu</a>
+        <a href="/orders">My Orders</a>
+        <a href="/cart">Cart</a>
+        <a href="/profile">Profile</a>
+        {% if user %}
+          <a href="{{ '/restaurant/dashboard' if user.role == 'restaurant' else ('/delivery/dashboard' if user.role == 'delivery' else '/customer/dashboard') }}" class="btn btn-primary">Dashboard</a>
+        {% else %}
+          <a href="/login" class="btn btn-primary">Login</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <div class="location-bar">
+    <div class="location-inner">
+      <div>
+        Delivering to your location: <strong id="active-city-label">{{ selected_city }}</strong>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <input id="city-search" type="text" placeholder="Search Indian city..." class="city-select" style="width:160px;font-weight:400;" />
+        <select id="city-select" class="city-select" aria-label="Select Indian City">
+          {% for c in indian_cities %}
+            <option value="{{ c.city }}" {% if c.city == selected_city %}selected{% endif %}>{{ c.city }} ({{ c.state }})</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div style="font-size:12px;font-weight:700;color:#EA580C;">FOODORA · INDIA'S SMART FOOD DELIVERY PLATFORM</div>
+        <h1>Craving Something Delicious?</h1>
+        <p>Your favourite Indian food, delivered fresh to your doorstep.</p>
+        <div class="hero-actions">
+          <a href="/menu" class="btn btn-primary">Order Now</a>
+          <a href="#restaurants" class="btn btn-outline">Explore Restaurants</a>
+        </div>
+      </div>
+
+      <div class="stage-3d">
+        <div id="hero3d-mount"></div>
+        <div class="stage-controls">
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-primary" style="padding:6px 12px;font-size:12px;" onclick="setModel('thali')">3D Indian Thali</button>
+            <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:12px;" onclick="setModel('burger')">3D Masala Burger</button>
+          </div>
+          <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:12px;" onclick="toggleRotate()" id="rotate-btn">Pause</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Popular Food Categories</h2>
+      <p class="section-sub">Tap a category to explore freshly prepared Indian dishes in ₹.</p>
+      <div class="cat-grid">
+        {% for cat in categories %}
+          <a href="/menu?category={{ cat|urlencode }}" class="card-3d" style="text-decoration:none;color:inherit;padding:18px;text-align:center;font-weight:700;">
+            {{ cat }}
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Trending Indian Dishes</h2>
+      <p class="section-sub">Authentic tastes starting from ₹20.</p>
+      <div class="grid-3">
+        {% for item in food_items %}
+          <div class="card-3d">
+            <img src="{{ item.image_url }}" alt="{{ item.food_name }}" style="width:100%;height:190px;object-fit:cover;" />
+            <div class="card-body">
+              <div style="font-size:12px;color:#78716C;margin-bottom:4px;">{{ item.category }} · {{ 'Veg' if item.is_veg else 'Non-Veg' }}</div>
+              <h3 style="font-size:17px;margin-bottom:6px;">{{ item.food_name }}</h3>
+              <p style="font-size:13px;color:#57534E;margin-bottom:14px;">{{ item.description }}</p>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="price">₹{{ (item.price_paise / 100)|int if item.price_paise % 100 == 0 else "%.2f"|format(item.price_paise / 100) }}</span>
+                <a href="/menu" class="btn btn-primary" style="padding:8px 14px;">Order</a>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="section" id="restaurants">
+      <h2 class="section-title">Nearby Restaurants</h2>
+      <p class="section-sub">Verified kitchens across Tirupati, Hyderabad, Bengaluru, Chennai, and more.</p>
+      <div class="grid-3">
+        {% for rest in restaurants %}
+          <div class="card-3d">
+            <div class="card-body">
+              <div style="font-size:12px;color:#78716C;margin-bottom:4px;">{{ rest.location }} · ★ {{ rest.rating }} · {{ rest.delivery_time }}</div>
+              <h3 style="font-size:18px;margin-bottom:6px;">{{ rest.restaurant_name }}</h3>
+              <p style="font-size:13px;color:#57534E;margin-bottom:12px;">{{ rest.cuisine }}</p>
+              <a href="/menu?restaurant_id={{ rest.restaurant_id }}" class="btn btn-outline">Explore Menu</a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="offer-banner">
+        <div>
+          <div style="font-size:12px;font-weight:700;opacity:0.9;">SPECIAL OFFER</div>
+          <h2 style="font-size:26px;margin:4px 0;">Flat ₹50 Off on Orders ₹249+</h2>
+          <p style="font-size:14px;">Use coupon code <strong>FOODORA50</strong> in your cart. Delivery fee just ₹30.</p>
+        </div>
+        <a href="/menu" class="btn" style="background:#fff;color:#EA580C;">Order Now</a>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Customer Reviews</h2>
+      <div class="grid-3" style="margin-top:14px;">
+        <div class="card-3d"><div class="card-body"><p style="font-size:14px;margin-bottom:10px;">"Hot Masala Dosa arrived in 22 minutes in Tirupati. Super simple to track!"</p><strong>Ananya Sharma · Tirupati</strong></div></div>
+        <div class="card-3d"><div class="card-body"><p style="font-size:14px;margin-bottom:10px;">"Chicken Biryani and UPI checkout worked smoothly with ₹50 discount."</p><strong>Vikram Reddy · Hyderabad</strong></div></div>
+        <div class="card-3d"><div class="card-body"><p style="font-size:14px;margin-bottom:10px;">"Clean ₹ pricing and awesome 3D Indian Thali view on the home page."</p><strong>Priya Nair · Bengaluru</strong></div></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div style="max-width:1200px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;">
+      <div><strong style="color:#fff;">FOODORA</strong> — India's Smart Food Delivery Platform (Flask + AWS DynamoDB, SNS, IAM, EC2)</div>
+      <div>Tirupati · Rajampet · Nellore · Chennai · Hyderabad · Bengaluru · Vijayawada · Visakhapatnam · Mumbai · Delhi</div>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/three@0.170.0/build/three.min.js"></script>
+  <script>
+    const citySelect = document.getElementById('city-select');
+    const citySearch = document.getElementById('city-search');
+    const cityLabel = document.getElementById('active-city-label');
+
+    citySearch.addEventListener('input', () => {
+      const q = citySearch.value.toLowerCase();
+      Array.from(citySelect.options).forEach(opt => {
+        opt.hidden = q && !opt.text.toLowerCase().includes(q);
+      });
+    });
+
+    citySelect.addEventListener('change', async () => {
+      const city = citySelect.value;
+      cityLabel.textContent = city;
+      await fetch('/api/location', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ city })
+      });
+    });
+
+    // Three.js 3D Indian Thali & Masala Burger Scene
+    let activeMode = 'thali';
+    let rotating = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const mount = document.getElementById('hero3d-mount');
+
+    function setModel(m) { activeMode = m; }
+    function toggleRotate() {
+      rotating = !rotating;
+      document.getElementById('rotate-btn').textContent = rotating ? 'Pause' : 'Rotate';
+    }
+
+    if (window.THREE && mount) {
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(mount.clientWidth || 460, mount.clientHeight || 310);
+      mount.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(42, (mount.clientWidth || 460) / 310, 0.1, 40);
+      camera.position.set(0, 3.2, 5.2);
+      camera.lookAt(0, 0.5, 0);
+
+      scene.add(new THREE.HemisphereLight(0xfff7ed, 0x9a3412, 1.0));
+      const key = new THREE.DirectionalLight(0xffffff, 1.4);
+      key.position.set(4, 7, 5);
+      scene.add(key);
+
+      const thali = new THREE.Group();
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.0, 0.14, 40), new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.75, roughness: 0.25 }));
+      thali.add(plate);
+      const dosa = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.36, 2.2, 24), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 }));
+      dosa.rotation.z = Math.PI / 2; dosa.position.set(-0.2, 0.36, 0.55);
+      thali.add(dosa);
+      const handi = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.55, 0.7, 24), new THREE.MeshStandardMaterial({ color: 0xc26d3a, metalness: 0.7, roughness: 0.3 }));
+      handi.position.set(0.65, 0.42, -0.55);
+      thali.add(handi);
+      [[-1.0, -0.6, 0xb45309], [-0.25, -1.05, 0xfef3c7], [1.1, 0.55, 0x15803d]].forEach(([x, z, col]) => {
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.28, 20), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
+        bowl.position.set(x, 0.22, z);
+        thali.add(bowl);
+      });
+
+      const burger = new THREE.Group();
+      burger.visible = false;
+      const bPlate = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 1.8, 0.12, 36), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+      burger.add(bPlate);
+      const bunMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
+      const bBun = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.05, 0.35, 32), bunMat); bBun.position.y = 0.3; burger.add(bBun);
+      const patty = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.16, 0.32, 32), new THREE.MeshStandardMaterial({ color: 0x9a3412 })); patty.position.y = 0.65; burger.add(patty);
+      const cheese = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 1.9), new THREE.MeshStandardMaterial({ color: 0xfacc15 })); cheese.position.y = 0.85; cheese.rotation.y = 0.3; burger.add(cheese);
+      const tBun = new THREE.Mesh(new THREE.SphereGeometry(1.1, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), bunMat); tBun.position.y = 0.95; burger.add(tBun);
+
+      scene.add(thali);
+      scene.add(burger);
+
+      function animate() {
+        thali.visible = activeMode === 'thali';
+        burger.visible = activeMode === 'burger';
+        if (rotating) {
+          thali.rotation.y += 0.01;
+          burger.rotation.y += 0.01;
+        }
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      }
+      animate();
+    }
+  </script>
+</body>
+</html>

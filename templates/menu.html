@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Indian Menu — FOODORA</title>
+  <style>
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:"Plus Jakarta Sans", system-ui, sans-serif; background:#FFFAF5; color:#1C1917; }
+    .topbar { background:#fff; border-bottom:1px solid #FED7AA; padding:0 24px; height:64px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:30; }
+    .brand { font-weight:800; font-size:20px; color:#1C1917; text-decoration:none; }
+    .nav { display:flex; gap:18px; align-items:center; }
+    .nav a { text-decoration:none; color:#57534E; font-size:14px; font-weight:600; }
+    .container { max-width:1200px; margin:0 auto; padding:28px 24px; }
+    .filters { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin:20px 0; }
+    .pills { display:flex; flex-wrap:wrap; gap:6px; }
+    .tab { padding:7px 12px; border-radius:8px; border:1px solid #FED7AA; background:#fff; font-size:12px; font-weight:700; cursor:pointer; }
+    .tab.active { background:#EA580C; color:#fff; border-color:#EA580C; }
+    .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+    .card { background:#fff; border:1px solid #FED7AA; border-radius:16px; overflow:hidden; transition:transform 200ms ease; display:flex; flex-direction:column; }
+    .card:hover { transform:perspective(800px) rotateX(2deg) rotateY(-2deg) translateY(-3px); }
+    .btn { padding:9px 14px; border-radius:8px; border:none; background:#EA580C; color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
+    @media (max-width:900px) { .grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">FOODORA</a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/menu" style="color:#EA580C;">Menu</a>
+      <a href="/orders">My Orders</a>
+      <a href="/cart" id="cart-link">Cart</a>
+      <a href="/profile">Profile</a>
+    </nav>
+  </header>
+  <main class="container">
+    <h1 style="font-size:30px;font-weight:800;">Indian Food Menu (₹)</h1>
+    <p style="font-size:14px;color:#57534E;margin-top:4px;">Delivering to {{ selected_city }} · South Indian, North Indian, Biryani, Chinese, Snacks & Desserts.</p>
+
+    <div class="filters">
+      <div class="pills" id="cat-pills">
+        <button class="tab active" onclick="setCat('All', this)">All</button>
+        {% for c in categories %}
+          <button class="tab" onclick="setCat('{{ c }}', this)">{{ c }}</button>
+        {% endfor %}
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <label style="font-size:13px;font-weight:600;"><input type="checkbox" id="veg-only" onchange="loadMenu()" /> Veg Only</label>
+        <input type="search" id="search-box" placeholder="Search dosa, biryani, samosa..." oninput="loadMenu()" style="padding:8px 12px;border:1px solid #FED7AA;border-radius:8px;font-size:13px;" />
+      </div>
+    </div>
+
+    <div id="menu-grid" class="grid"></div>
+  </main>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    let currentCat = urlParams.get('category') || 'All';
+    const currentRest = urlParams.get('restaurant_id') || '';
+
+    function formatINR(paise) {
+      const r = paise / 100;
+      return '₹' + (paise % 100 === 0 ? r.toLocaleString('en-IN') : r.toLocaleString('en-IN', { minimumFractionDigits: 2 }));
+    }
+
+    function setCat(cat, btn) {
+      currentCat = cat;
+      document.querySelectorAll('#cat-pills .tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      loadMenu();
+    }
+
+    async function loadMenu() {
+      const q = document.getElementById('search-box').value;
+      const veg = document.getElementById('veg-only').checked;
+      const params = new URLSearchParams();
+      if (currentCat !== 'All') params.set('category', currentCat);
+      if (currentRest) params.set('restaurant_id', currentRest);
+      if (q) params.set('q', q);
+      if (veg) params.set('veg_only', 'true');
+
+      const res = await fetch('/api/menu?' + params.toString());
+      const data = await res.json();
+      const grid = document.getElementById('menu-grid');
+      grid.innerHTML = data.items.map(item => `
+        <div class="card">
+          <img src="${item.image_url}" alt="${item.food_name}" style="width:100%;height:190px;object-fit:cover;" />
+          <div style="padding:16px;display:flex;flex-direction:column;flex:1;">
+            <div style="font-size:12px;color:#78716C;margin-bottom:4px;">${item.is_veg ? 'Veg' : 'Non-Veg'} · ${item.category} · ${item.restaurant_name}</div>
+            <h3 style="font-size:17px;margin-bottom:6px;">${item.food_name}</h3>
+            <p style="font-size:13px;color:#57534E;flex:1;margin-bottom:14px;">${item.description}</p>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #FFEDD5;">
+              <strong style="font-family:monospace;font-size:18px;">${formatINR(item.price_paise)}</strong>
+              <button class="btn" ${!item.availability ? 'disabled' : ''} onclick="addCart('${item.food_id}')">${item.availability ? 'Add to Cart' : 'Sold Out'}</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function addCart(foodId, replace = false) {
+      const res = await fetch('/api/cart/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ food_id: foodId, quantity: 1, replace_cart: replace })
+      });
+      if (res.status === 401 || res.status === 403) {
+        window.location.href = '/login';
+        return;
+      }
+      const data = await res.json();
+      if (res.status === 409 && data.requires_replace) {
+        return addCart(foodId, true);
+      }
+      if (res.ok) {
+        document.getElementById('cart-link').textContent = 'Cart (' + data.cart.count + ')';
+      }
+    }
+
+    loadMenu();
+  </script>
+</body>
+</html>

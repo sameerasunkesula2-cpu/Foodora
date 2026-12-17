@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Orders & Tracking — FOODORA India</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:"Plus Jakarta Sans", system-ui, sans-serif; background:#FFFAF5; color:#1C1917; }
+    .topbar { background:#fff; border-bottom:1px solid #FED7AA; padding:0 24px; height:64px; display:flex; align-items:center; justify-content:space-between; }
+    .brand { font-weight:800; font-size:20px; color:#1C1917; text-decoration:none; }
+    .container { max-width:1100px; margin:0 auto; padding:28px 24px; }
+    .card { background:#fff; border:1px solid #FED7AA; border-radius:16px; padding:20px; margin-top:18px; }
+    #map { height:300px; width:100%; border-radius:12px; border:1px solid #FED7AA; margin-top:10px; }
+    .stages { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin-top:12px; }
+    .stage { padding:7px; border-radius:8px; border:1px solid #E7E5E4; font-size:11px; font-weight:700; text-align:center; color:#A8A29E; }
+    .stage.done { background:#ECFDF5; border-color:#A7F3D0; color:#065F46; }
+    .banner { background:#ECFDF5; border:1px solid #A7F3D0; color:#065F46; padding:14px 18px; border-radius:14px; margin-top:14px; display:none; }
+    @media (max-width:800px) { .stages { grid-template-columns:repeat(2,1fr); } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">FOODORA</a>
+    <div style="display:flex;gap:16px;font-size:13px;font-weight:600;">
+      <a href="/" style="color:#57534E;text-decoration:none;">Home</a>
+      <a href="/menu" style="color:#57534E;text-decoration:none;">Menu</a>
+      <a href="/cart" style="color:#57534E;text-decoration:none;">Cart</a>
+      <a href="/profile" style="color:#57534E;text-decoration:none;">Profile</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1 style="font-size:28px;font-weight:800;">My Orders &amp; Live GPS Tracking</h1>
+    <div id="success-banner" class="banner"></div>
+
+    <div class="card">
+      <strong>Live Delivery Partner Map</strong>
+      <div id="map"></div>
+    </div>
+
+    <div id="orders-container"></div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const STAGES = ['Pending','Accepted','Preparing','Ready for Pickup','Out for Delivery','Delivered'];
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('success')) {
+      const b = document.getElementById('success-banner');
+      b.textContent = `Order ${params.get('success')} confirmed! Payment verified and sent to kitchen.`;
+      b.style.display = 'block';
+    }
+
+    function formatINR(paise) {
+      const r = paise / 100;
+      return '₹' + (paise % 100 === 0 ? r.toLocaleString('en-IN') : r.toLocaleString('en-IN', { minimumFractionDigits: 2 }));
+    }
+
+    let map, driverMarker;
+    async function loadOrders() {
+      const res = await fetch('/api/orders');
+      const data = await res.json();
+      const orders = data.orders || [];
+      if (orders[0]) {
+        const o = orders[0];
+        const rLat = o.restaurant_lat || 13.6355, rLng = o.restaurant_lng || 79.4244;
+        const cLat = o.customer_lat || 13.6228, cLng = o.customer_lng || 79.4092;
+        const dLat = o.driver_lat || rLat, dLng = o.driver_lng || rLng;
+        if (!map) {
+          map = L.map('map').setView([dLat, dLng], 14);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+          L.marker([rLat, rLng]).addTo(map).bindPopup('Restaurant: ' + o.restaurant_name);
+          L.marker([cLat, cLng]).addTo(map).bindPopup('Delivery: ' + o.delivery_address);
+          L.polyline([[rLat, rLng], [cLat, cLng]], { color: '#EA580C', dashArray: '6,6' }).addTo(map);
+          driverMarker = L.marker([dLat, dLng]).addTo(map).bindPopup('Delivery Partner');
+        } else {
+          driverMarker.setLatLng([dLat, dLng]);
+        }
+      }
+
+      document.getElementById('orders-container').innerHTML = orders.map(o => {
+        const idx = STAGES.indexOf(o.order_status);
+        return `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+              <div>
+                <strong style="font-size:17px;">${o.order_id} · ${o.restaurant_name}</strong>
+                <div style="font-size:12px;color:#57534E;margin-top:4px;">${o.delivery_address}</div>
+                <div style="font-size:12px;color:#57534E;font-family:monospace;">${o.payment_method || 'Paid'} · TX: ${o.transaction_id}</div>
+              </div>
+              <div style="text-align:right;">
+                <strong style="font-size:20px;">${formatINR(o.total_paise || 0)}</strong>
+                <div style="font-size:12px;color:#EA580C;font-weight:700;">${o.order_status}</div>
+              </div>
+            </div>
+            <div style="font-size:13px;margin-top:10px;">
+              ${(o.food_items || []).map(f => `${f.quantity}x ${f.food_name} (${formatINR((f.price_paise || 0) * f.quantity)})`).join(', ')}
+            </div>
+            <div class="stages">
+              ${STAGES.map((st, sIdx) => `<div class="stage ${sIdx <= idx ? 'done' : ''}">${st}</div>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('') || '<div class="card">No orders placed yet.</div>';
+    }
+
+    loadOrders();
+    setInterval(loadOrders, 5000);
+  </script>
+</body>
+</html>

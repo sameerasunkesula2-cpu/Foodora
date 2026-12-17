@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile & Indian Address — FOODORA</title>
+  <style>
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:"Plus Jakarta Sans", system-ui, sans-serif; background:#FFFAF5; color:#1C1917; }
+    .topbar { background:#fff; border-bottom:1px solid #FED7AA; padding:0 24px; height:64px; display:flex; align-items:center; justify-content:space-between; }
+    .brand { font-weight:800; font-size:20px; color:#1C1917; text-decoration:none; }
+    .container { max-width:680px; margin:28px auto; padding:0 24px; }
+    .card { background:#fff; border:1px solid #FED7AA; border-radius:18px; padding:24px; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    label { display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:#44403C; }
+    input, select { width:100%; padding:9px 11px; border:1px solid #E7E5E4; border-radius:8px; font-size:13px; margin-bottom:12px; background:#fff; }
+    .btn { padding:11px 20px; border:none; border-radius:10px; background:#EA580C; color:#fff; font-size:14px; font-weight:700; cursor:pointer; }
+    .msg { font-size:13px; margin-bottom:12px; font-weight:600; }
+    @media (max-width:640px) { .grid2 { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">FOODORA</a>
+    <div style="display:flex;gap:16px;font-size:13px;font-weight:600;">
+      <a href="/" style="color:#57534E;text-decoration:none;">Home</a>
+      <a href="/menu" style="color:#57534E;text-decoration:none;">Menu</a>
+      <a href="/orders" style="color:#57534E;text-decoration:none;">My Orders</a>
+      <a href="/logout" style="color:#EA580C;text-decoration:none;">Logout</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="card">
+      <h1 style="font-size:24px;font-weight:800;margin-bottom:4px;">Profile &amp; Indian Delivery Address</h1>
+      <p style="font-size:13px;color:#57534E;margin-bottom:18px;">Indian 6-digit PIN codes are validated automatically.</p>
+      <div id="msg-box" class="msg"></div>
+      <form id="profile-form">
+        <div class="grid2">
+          <div><label>Full Name</label><input type="text" id="name" value="{{ user.name }}" required /></div>
+          <div><label>Mobile (+91)</label><input type="tel" id="phone" value="{{ user.phone }}" required /></div>
+        </div>
+        <div class="grid2">
+          <div><label>House / Flat No.</label><input type="text" id="house_no" value="{{ user.address.house_no if user.address else '' }}" required /></div>
+          <div><label>Street Name</label><input type="text" id="street" value="{{ user.address.street if user.address else '' }}" required /></div>
+          <div><label>Area / Locality</label><input type="text" id="area" value="{{ user.address.area if user.address else '' }}" required /></div>
+          <div>
+            <label>City</label>
+            <select id="city">
+              {% for c in indian_cities %}
+                <option value="{{ c.city }}" {% if c.city == (user.address.city if user.address else user.location) %}selected{% endif %}>{{ c.city }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div><label>State</label><input type="text" id="state" value="{{ user.address.state if user.address else 'Andhra Pradesh' }}" required /></div>
+          <div><label>PIN Code (6 digits)</label><input type="text" id="pincode" maxlength="6" value="{{ user.address.pincode if user.address else '517501' }}" required /></div>
+        </div>
+        <label>Landmark</label>
+        <input type="text" id="landmark" value="{{ user.address.landmark if user.address else '' }}" placeholder="Near SV University Gate" />
+        <button type="submit" class="btn">Save Indian Address &amp; Profile</button>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    document.getElementById('profile-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const box = document.getElementById('msg-box');
+      const pin = document.getElementById('pincode').value.trim();
+      if (!/^[1-9][0-9]{5}$/.test(pin)) {
+        box.style.color = '#B91C1C';
+        box.textContent = 'Please enter a valid 6-digit Indian PIN Code (e.g., 517501).';
+        return;
+      }
+      const res = await fetch('/api/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('name').value,
+          phone: document.getElementById('phone').value,
+          address: {
+            house_no: document.getElementById('house_no').value,
+            street: document.getElementById('street').value,
+            area: document.getElementById('area').value,
+            city: document.getElementById('city').value,
+            state: document.getElementById('state').value,
+            pincode: pin,
+            landmark: document.getElementById('landmark').value
+          }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        box.style.color = '#B91C1C';
+        box.textContent = data.error || 'Update failed.';
+        return;
+      }
+      box.style.color = '#15803D';
+      box.textContent = 'Profile and Indian delivery address saved!';
+    });
+  </script>
+</body>
+</html>

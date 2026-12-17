@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delivery Partner Dashboard — FOODORA India</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:"Plus Jakarta Sans", system-ui, sans-serif; background:#FFFAF5; color:#1C1917; }
+    .topbar { background:#fff; border-bottom:1px solid #FED7AA; padding:0 24px; height:64px; display:flex; align-items:center; justify-content:space-between; }
+    .brand { font-weight:800; font-size:20px; color:#1C1917; text-decoration:none; }
+    .container { max-width:1100px; margin:0 auto; padding:28px 24px; }
+    .card { background:#fff; border:1px solid #FED7AA; border-radius:16px; padding:20px; margin-top:18px; }
+    #map { height:320px; width:100%; border-radius:12px; border:1px solid #FED7AA; margin-top:12px; }
+    .btn { padding:9px 14px; border:none; border-radius:8px; background:#EA580C; color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">FOODORA Delivery Partner</a>
+    <div style="display:flex;gap:16px;font-size:13px;font-weight:600;">
+      <a href="/" style="color:#57534E;text-decoration:none;">Home</a>
+      <a href="/profile" style="color:#57534E;text-decoration:none;">Profile</a>
+      <a href="/logout" style="color:#EA580C;text-decoration:none;">Logout</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h1 style="font-size:28px;font-weight:800;">Welcome, {{ user.name }}</h1>
+        <p style="font-size:13px;color:#57534E;">Active Zone: {{ user.location }} · Simulated Live GPS Tracking</p>
+      </div>
+      <button class="btn" id="avail-btn" onclick="toggleAvail()">Toggle Online Status</button>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <strong>Live Delivery GPS Route (Leaflet.js)</strong>
+        <button class="btn" id="gps-btn" onclick="toggleGps()">Broadcast Simulated GPS</button>
+      </div>
+      <div id="map"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:17px;margin-bottom:10px;">Assigned Indian Deliveries</h2>
+      <div id="orders-list"></div>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    let map, driverMarker, activeOrder = null, timer = null, step = 0.25;
+
+    function formatINR(paise) {
+      const r = paise / 100;
+      return '₹' + (paise % 100 === 0 ? r.toLocaleString('en-IN') : r.toLocaleString('en-IN', { minimumFractionDigits: 2 }));
+    }
+
+    async function loadData() {
+      const res = await fetch('/api/delivery/dashboard');
+      const data = await res.json();
+      document.getElementById('avail-btn').textContent = data.partner && data.partner.availability ? 'Status: Online (Go Offline)' : 'Status: Offline (Go Online)';
+
+      activeOrder = (data.orders || []).find(o => o.order_status !== 'Delivered' && o.order_status !== 'Cancelled') || (data.orders || [])[0];
+      if (activeOrder) initMap(activeOrder);
+
+      document.getElementById('orders-list').innerHTML = (data.orders || []).map(o => `
+        <div style="padding:12px 0;border-bottom:1px solid #FFEDD5;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <strong>${o.order_id} · ${o.restaurant_name} → ${o.customer_name}</strong>
+            <div style="font-size:12px;color:#57534E;">${o.delivery_address}</div>
+            <div style="font-size:12px;color:#57534E;">Status: <strong>${o.order_status}</strong> · Amount: <strong>${formatINR(o.total_paise || 0)}</strong></div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            ${['Accepted','Preparing','Ready for Pickup'].includes(o.order_status) ? `<button class="btn" onclick="updateStatus('${o.order_id}','Out for Delivery')">Start Delivery</button>` : ''}
+            ${o.order_status === 'Out for Delivery' ? `<button class="btn" style="background:#15803D;" onclick="updateStatus('${o.order_id}','Delivered')">Mark Delivered</button>` : ''}
+          </div>
+        </div>
+      `).join('') || '<p style="font-size:13px;color:#57534E;">No deliveries available.</p>';
+    }
+
+    function initMap(o) {
+      const rLat = o.restaurant_lat || 13.6355, rLng = o.restaurant_lng || 79.4244;
+      const cLat = o.customer_lat || 13.6228, cLng = o.customer_lng || 79.4092;
+      const dLat = o.driver_lat || rLat, dLng = o.driver_lng || rLng;
+      if (!map) {
+        map = L.map('map').setView([dLat, dLng], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        L.marker([rLat, rLng]).addTo(map).bindPopup('Pickup: ' + o.restaurant_name);
+        L.marker([cLat, cLng]).addTo(map).bindPopup('Drop-off: ' + o.delivery_address);
+        L.polyline([[rLat, rLng], [cLat, cLng]], { color: '#EA580C', dashArray: '6,6' }).addTo(map);
+        driverMarker = L.marker([dLat, dLng]).addTo(map).bindPopup('Delivery Partner');
+      } else {
+        driverMarker.setLatLng([dLat, dLng]);
+      }
+    }
+
+    function toggleGps() {
+      if (!activeOrder) return;
+      if (timer) {
+        clearInterval(timer); timer = null;
+        document.getElementById('gps-btn').textContent = 'Broadcast Simulated GPS';
+        return;
+      }
+      document.getElementById('gps-btn').textContent = 'Pause GPS Broadcast';
+      timer = setInterval(async () => {
+        step = step >= 1 ? 0.1 : step + 0.1;
+        const lat = activeOrder.restaurant_lat + (activeOrder.customer_lat - activeOrder.restaurant_lat) * step;
+        const lng = activeOrder.restaurant_lng + (activeOrder.customer_lng - activeOrder.restaurant_lng) * step;
+        driverMarker.setLatLng([lat, lng]);
+        await fetch(`/api/orders/${activeOrder.order_id}/location`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lat, lng })
+        });
+      }, 1500);
+    }
+
+    async function toggleAvail() {
+      const cur = document.getElementById('avail-btn').textContent.includes('Online');
+      await fetch('/api/delivery/availability', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ availability: !cur })
+      });
+      loadData();
+    }
+
+    async function updateStatus(id, status) {
+      await fetch(`/api/orders/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_status: status })
+      });
+      loadData();
+    }
+
+    loadData();
+  </script>
+</body>
+</html>

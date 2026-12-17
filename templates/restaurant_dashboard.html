@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Restaurant Dashboard — FOODORA India</title>
+  <style>
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:"Plus Jakarta Sans", system-ui, sans-serif; background:#FFFAF5; color:#1C1917; }
+    .topbar { background:#fff; border-bottom:1px solid #FED7AA; padding:0 24px; height:64px; display:flex; align-items:center; justify-content:space-between; }
+    .brand { font-weight:800; font-size:20px; color:#1C1917; text-decoration:none; }
+    .container { max-width:1200px; margin:0 auto; padding:28px 24px; }
+    .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin:20px 0; }
+    .stat-card { background:#fff; border:1px solid #FED7AA; border-radius:14px; padding:16px; }
+    .grid2 { display:grid; grid-template-columns:0.9fr 1.1fr; gap:22px; align-items:start; }
+    .card { background:#fff; border:1px solid #FED7AA; border-radius:16px; padding:20px; margin-bottom:18px; }
+    label { display:block; font-size:12px; font-weight:700; margin-bottom:4px; color:#44403C; }
+    input, select, textarea { width:100%; padding:9px 11px; border:1px solid #E7E5E4; border-radius:8px; font-size:13px; margin-bottom:10px; background:#fff; }
+    .btn { padding:9px 14px; border:none; border-radius:8px; background:#EA580C; color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
+    .btn-outline { background:#fff; color:#1C1917; border:1px solid #FED7AA; }
+    @media (max-width:900px) { .stats, .grid2 { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/" class="brand">FOODORA Restaurant Partner</a>
+    <div style="display:flex;gap:16px;font-size:13px;font-weight:600;">
+      <a href="/" style="color:#57534E;text-decoration:none;">Home</a>
+      <a href="/profile" style="color:#57534E;text-decoration:none;">Profile</a>
+      <a href="/logout" style="color:#EA580C;text-decoration:none;">Logout</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1 id="rest-title" style="font-size:28px;font-weight:800;">Loading Kitchen...</h1>
+    <p id="rest-sub" style="font-size:13px;color:#57534E;"></p>
+
+    <div class="stats" id="sales-stats"></div>
+
+    <div class="grid2">
+      <div>
+        <div class="card">
+          <h2 id="form-title" style="font-size:17px;margin-bottom:12px;">Add New Dish (₹)</h2>
+          <form id="dish-form">
+            <input type="hidden" id="edit-id" />
+            <label>Dish Name</label>
+            <input type="text" id="food_name" required placeholder="e.g., Ghee Masala Dosa" />
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label>Category</label>
+                <select id="category">
+                  {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                </select>
+              </div>
+              <div>
+                <label>Price (₹ INR)</label>
+                <input type="number" id="price_rupees" min="5" step="1" value="100" required />
+              </div>
+            </div>
+            <label><input type="checkbox" id="is_veg" checked style="width:auto;margin-right:6px;" />Vegetarian Dish</label>
+            <label>Image URL or Upload</label>
+            <input type="text" id="image_url" placeholder="Optional image URL" />
+            <input type="file" id="image_file" accept="image/*" onchange="readFile(this)" />
+            <label>Description</label>
+            <textarea id="description" rows="2" placeholder="Ingredients and serving notes..."></textarea>
+            <button type="submit" class="btn" style="width:100%;">Save Dish</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 style="font-size:17px;margin-bottom:12px;">Kitchen Menu (₹)</h2>
+          <div id="menu-list"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 style="font-size:17px;margin-bottom:12px;">Incoming &amp; Active Orders</h2>
+        <div id="order-list"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function formatINR(paise) {
+      const r = paise / 100;
+      return '₹' + (paise % 100 === 0 ? r.toLocaleString('en-IN') : r.toLocaleString('en-IN', { minimumFractionDigits: 2 }));
+    }
+
+    function readFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { document.getElementById('image_url').value = reader.result; };
+      reader.readAsDataURL(file);
+    }
+
+    async function loadDashboard() {
+      const res = await fetch('/api/restaurant/my');
+      const data = await res.json();
+      document.getElementById('rest-title').textContent = data.restaurant.restaurant_name;
+      document.getElementById('rest-sub').textContent = `${data.restaurant.cuisine} · ${data.restaurant.address}`;
+
+      document.getElementById('sales-stats').innerHTML = `
+        <div class="stat-card"><div style="font-size:12px;color:#57534E;">Sales Revenue</div><div style="font-size:24px;font-weight:800;color:#EA580C;">${data.sales.revenue_formatted}</div></div>
+        <div class="stat-card"><div style="font-size:12px;color:#57534E;">Total Orders</div><div style="font-size:24px;font-weight:800;">${data.sales.total_orders}</div></div>
+        <div class="stat-card"><div style="font-size:12px;color:#57534E;">Active Queue</div><div style="font-size:24px;font-weight:800;">${data.sales.active_orders}</div></div>
+        <div class="stat-card"><div style="font-size:12px;color:#57534E;">Delivered</div><div style="font-size:24px;font-weight:800;color:#15803D;">${data.sales.delivered_orders}</div></div>
+      `;
+
+      document.getElementById('menu-list').innerHTML = data.items.map(i => `
+        <div style="padding:10px 0;border-bottom:1px solid #FFEDD5;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <strong>${i.food_name}</strong>
+            <div style="font-size:12px;color:#57534E;">${i.category} · ${formatINR(i.price_paise)} · ${i.availability ? 'Available' : 'Paused'}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-outline" onclick="editDish('${i.food_id}','${i.food_name.replace(/'/g,"\\'")}','${i.category}',${Math.round(i.price_paise/100)},'${(i.description||'').replace(/'/g,"\\'")}')">Edit</button>
+            <button class="btn btn-outline" onclick="delDish('${i.food_id}')">Delete</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('order-list').innerHTML = data.orders.map(o => `
+        <div style="padding:12px 0;border-bottom:1px solid #FFEDD5;">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>${o.order_id} · ${o.customer_name}</strong>
+            <strong>${formatINR(o.total_paise)}</strong>
+          </div>
+          <div style="font-size:12px;color:#57534E;margin:4px 0;">Status: <strong>${o.order_status}</strong> · ${o.delivery_address}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+            ${o.order_status === 'Pending' ? `<button class="btn" onclick="setStatus('${o.order_id}','Accepted')">Accept & Assign Partner</button><button class="btn btn-outline" onclick="setStatus('${o.order_id}','Cancelled')">Reject</button>` : ''}
+            ${o.order_status === 'Accepted' ? `<button class="btn" onclick="setStatus('${o.order_id}','Preparing')">Mark Preparing</button>` : ''}
+            ${o.order_status === 'Preparing' ? `<button class="btn" onclick="setStatus('${o.order_id}','Ready for Pickup')">Ready for Pickup</button>` : ''}
+          </div>
+        </div>
+      `).join('') || '<p style="font-size:13px;color:#57534E;">No orders yet.</p>';
+    }
+
+    function editDish(id, name, cat, price, desc) {
+      document.getElementById('edit-id').value = id;
+      document.getElementById('food_name').value = name;
+      document.getElementById('category').value = cat;
+      document.getElementById('price_rupees').value = price;
+      document.getElementById('description').value = desc;
+      document.getElementById('form-title').textContent = 'Edit Dish (₹)';
+    }
+
+    async function delDish(id) {
+      await fetch('/api/restaurant/food/' + id, { method: 'DELETE' });
+      loadDashboard();
+    }
+
+    async function setStatus(orderId, status) {
+      await fetch(`/api/orders/${orderId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_status: status })
+      });
+      loadDashboard();
+    }
+
+    document.getElementById('dish-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('edit-id').value;
+      const body = {
+        food_name: document.getElementById('food_name').value,
+        category: document.getElementById('category').value,
+        price_rupees: parseFloat(document.getElementById('price_rupees').value),
+        is_veg: document.getElementById('is_veg').checked,
+        image_url: document.getElementById('image_url').value,
+        description: document.getElementById('description').value
+      };
+      await fetch(id ? '/api/restaurant/food/' + id : '/api/restaurant/food', {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      document.getElementById('dish-form').reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('form-title').textContent = 'Add New Dish (₹)';
+      loadDashboard();
+    });
+
+    loadDashboard();
+  </script>
+</body>
+</html>
